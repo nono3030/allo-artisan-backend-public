@@ -20,10 +20,13 @@ app = FastAPI(title="AlloArtisan Backend", version="0.1.0")
 # --- Clients API ---
 claude_client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"))
 
-twilio_client = TwilioClient(
-    os.environ.get("TWILIO_ACCOUNT_SID"),
-    os.environ.get("TWILIO_AUTH_TOKEN"),
-)
+_twilio_sid = os.environ.get("TWILIO_ACCOUNT_SID")
+_twilio_token = os.environ.get("TWILIO_AUTH_TOKEN")
+if _twilio_sid and _twilio_token:
+    twilio_client = TwilioClient(_twilio_sid, _twilio_token)
+else:
+    twilio_client = None
+    logger.warning("⚠️  TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN manquants — SMS désactivé")
 
 TWILIO_PHONE_NUMBER = os.environ.get("TWILIO_PHONE_NUMBER")  # Le numéro FR qui envoie le SMS
 ARTISAN_PHONE_NUMBER = os.environ.get("ARTISAN_PHONE_NUMBER")  # Le 06 de l'artisan
@@ -162,18 +165,22 @@ async def vapi_webhook(request: Request):
         sms_body = format_sms(analysis, caller_phone)
         logger.info(f"SMS à envoyer:\n{sms_body}")
 
-        sms = twilio_client.messages.create(
-            body=sms_body,
-            from_=TWILIO_PHONE_NUMBER,
-            to=ARTISAN_PHONE_NUMBER,
-        )
-
-        logger.info(f"SMS envoyé! SID: {sms.sid}")
+        sms_sid = None
+        if twilio_client and TWILIO_PHONE_NUMBER and ARTISAN_PHONE_NUMBER:
+            sms = twilio_client.messages.create(
+                body=sms_body,
+                from_=TWILIO_PHONE_NUMBER,
+                to=ARTISAN_PHONE_NUMBER,
+            )
+            sms_sid = sms.sid
+            logger.info(f"SMS envoyé! SID: {sms.sid}")
+        else:
+            logger.warning("⚠️  Twilio non configuré — SMS non envoyé")
 
         return JSONResponse(content={
             "status": "success",
             "analysis": analysis,
-            "sms_sid": sms.sid,
+            "sms_sid": sms_sid,
         })
 
     except Exception as e:
