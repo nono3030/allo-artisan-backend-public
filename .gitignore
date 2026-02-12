@@ -1,0 +1,9 @@
+# Environnement
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
